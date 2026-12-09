@@ -1,0 +1,67 @@
+# The macOS package: what the Nightly release calls, and what a `v*` tag
+# builds on its own into that run's artifacts. Apple silicon only: LiveKit
+# has no libwebrtc archive for this revision's mac-x64, so an Intel runner
+# could not link the voice code.
+name: macOS package
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.ref_name }}
+          persist-credentials: false
+      - name: Install build dependencies
+        # gnu-sed for scripts/set-version, which names GNU's first-address 0.
+        run: brew install gnu-sed
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-macos-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: cargo-macos-${{ hashFiles('rust-toolchain.toml') }}-
+      - name: Set the nightly version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH" scripts/set-version "$VERSION"
+      - name: Verify the release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          test "$GITHUB_REF_NAME" = "v$version"
+      - name: Build and smoke-test
+        run: |
+          test "$(uname -m)" = arm64
+          cargo build --locked --profile fast
+          target/fast/yapfast --smoke-test
+      # The same script every local macOS build uses, which this is the only
+      # place a DMG comes out of that nobody here packed by hand.
+      - name: Make the DMG
+        run: bash installer/build-installer.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-arm64
+          path: installer/*.dmg
+          if-no-files-found: error
+          compression-level: 0
