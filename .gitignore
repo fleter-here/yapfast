@@ -2,7 +2,7 @@
 .vscode/
 .DS_Store
 
-installer/
+installer/*.dmg
 
 # .gradle/
 
