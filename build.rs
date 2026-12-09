@@ -7,6 +7,16 @@ fn main() -> io::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
     build_info();
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        if env::var_os("CARGO_FEATURE_DESKTOP").is_some() {
+            println!("cargo:rerun-if-changed=src/notify-macos.m");
+            cc::Build::new()
+                .file("src/notify-macos.m")
+                .flag("-fobjc-arc")
+                .compile("yapfast_macos_notify");
+            println!("cargo:rustc-link-lib=framework=AppKit");
+            println!("cargo:rustc-link-lib=framework=Foundation");
+            println!("cargo:rustc-link-lib=framework=UserNotifications");
+        }
         // libwebrtc's Objective-C categories, absl's NSString ones among them,
         // sit in archive members no Rust symbol refers to. Left out, the first
         // message to one aborts the process, as on opening a call.

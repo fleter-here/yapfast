@@ -82,6 +82,9 @@ open -a /Applications/Yapfast.app --args --preview
   Apple. Saat pertama join, macOS akan minta izin mikrofon: klik **OK / Allow**.
   Kalau keburu ditolak: System Settings → Privacy & Security → Microphone →
   aktifkan Yapfast, lalu jalankan lagi perintah `xattr` di atas.
+- ✅ **Notifikasi desktop sudah jalan** — banner muncul saat ada pesan, klik
+  membuka percakapannya. Izin diminta sekali saat notifikasi pertama (hanya
+  kalau app ada di /Applications, yang memang langkah install di atas).
 - ⚠️ Video call / kamera dan share layar dengan suara aplikasi **belum** di build ini.
 - ⚠️ Ikon menu bar, auto-start, dan keybind global baru jalan saat jendela fokus.
 

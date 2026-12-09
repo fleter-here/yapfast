@@ -1,6 +1,6 @@
 //! Desktop notifications. On Linux they go to the freedesktop notification service,
-//! which GNOME, KDE and the other desktops run; on Windows they're toasts, which stay
-//! in the notification center. Clicking one opens its conversation.
+//! which GNOME, KDE and the other desktops run. Windows uses toasts and macOS uses
+//! UserNotifications. Clicking one opens its conversation.
 
 use std::path::Path;
 
@@ -10,7 +10,10 @@ use yapfast_core::chat::Alert;
 #[derive(Clone, Copy)]
 pub struct Style {
     /// Say what the message says, rather than only who wrote.
-    #[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
+    #[cfg_attr(
+        not(any(target_os = "linux", target_os = "macos", windows)),
+        allow(dead_code)
+    )]
     pub text: bool,
 }
 
@@ -23,6 +26,8 @@ pub type Opened = std::sync::Arc<dyn Fn(String) + Send + Sync>;
 pub struct Notifier {
     #[cfg(any(target_os = "linux", windows))]
     requests: std::sync::mpsc::Sender<(Alert, Style)>,
+    #[cfg(target_os = "macos")]
+    enabled: bool,
 }
 
 impl Notifier {
@@ -50,7 +55,11 @@ impl Notifier {
             }
             Self { requests }
         }
-        #[cfg(not(any(target_os = "linux", windows)))]
+        #[cfg(target_os = "macos")]
+        return Self {
+            enabled: macos::start(opened, root),
+        };
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         {
             let _ = (opened, root);
             Self {}
@@ -60,14 +69,25 @@ impl Notifier {
     pub fn show(&self, alert: Alert, style: Style) {
         #[cfg(any(target_os = "linux", windows))]
         let _ = self.requests.send((alert, style));
-        #[cfg(not(any(target_os = "linux", windows)))]
+        #[cfg(target_os = "macos")]
+        if self.enabled {
+            macos::show(&alert, style);
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         let _ = (alert, style);
     }
 }
 
+#[cfg(target_os = "macos")]
+#[path = "notify/macos.rs"]
+mod macos;
+
 /// The body of a notification: the message, or for privacy only that there is one.
 /// A call's says only that it's ringing.
-#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "linux", target_os = "macos", windows)),
+    allow(dead_code)
+)]
 fn body(alert: &Alert, style: Style) -> String {
     if style.text || alert.call {
         alert.body.clone()
