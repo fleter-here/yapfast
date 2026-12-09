@@ -34,6 +34,19 @@ fn main() {
     use_clang_cl(&mut picture);
     picture.compile("yapfast_picture");
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    if target_os == "macos" {
+        println!("cargo:rerun-if-changed=native/audio-macos.c");
+        cc::Build::new()
+            .file("native/audio-macos.c")
+            .warnings(true)
+            .compile("yapfast_audio");
+        println!("cargo:rustc-link-lib=framework=CoreFoundation");
+        println!("cargo:rustc-link-lib=framework=AudioToolbox");
+        // libwebrtc's Objective-C categories, absl's NSString ones among them,
+        // sit in archive members no Rust symbol refers to. Left out, the first
+        // message to one aborts the process, as on opening a call.
+        println!("cargo:rustc-link-arg=-Wl,-ObjC");
+    }
     // Linux captures through V4L2, and Windows through DirectShow, both in
     // the same module of the libwebrtc archive.
     if matches!(target_os.as_str(), "linux" | "windows") {

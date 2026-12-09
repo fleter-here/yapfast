@@ -2,6 +2,10 @@
 .vscode/
 .DS_Store
 
+installer/
+
+# .gradle/
+
 /.impeccable/review/
 /.local/
 .venv/

@@ -6,6 +6,12 @@ use std::{env, fs, io, path::PathBuf, process::Command};
 fn main() -> io::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
     build_info();
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        // libwebrtc's Objective-C categories, absl's NSString ones among them,
+        // sit in archive members no Rust symbol refers to. Left out, the first
+        // message to one aborts the process, as on opening a call.
+        println!("cargo:rustc-link-arg=-Wl,-ObjC");
+    }
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         println!("cargo:rerun-if-changed=packaging/windows/yapfast.rc");
         println!("cargo:rerun-if-changed=assets/icons/app/yapfast.ico");
