@@ -1,0 +1,66 @@
+name: macOS Release on Push
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "**.png"
+      - "**.jpg"
+      - "**.jpeg"
+      - "**.webp"
+      - "**.gif"
+      - "**.mp4"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-macos-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: cargo-macos-${{ hashFiles('rust-toolchain.toml') }}-
+
+      - name: Build and smoke-test
+        run: |
+          test "$(uname -m)" = arm64
+          cargo build --locked --profile fast
+          target/fast/yapfast --smoke-test
+
+      - name: Make the DMG
+        run: bash installer/build-installer.sh
+
+      - name: Publish DMG to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="macos-latest"
+          commit_short="${GITHUB_SHA::7}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" \
+              --title "macOS Latest ($commit_short)" \
+              --notes "Automated macOS arm64 build for commit \`$GITHUB_SHA\`."
+          else
+            gh release create "$tag" \
+              --prerelease \
+              --title "macOS Latest ($commit_short)" \
+              --notes "Automated macOS arm64 build for commit \`$GITHUB_SHA\`."
+          fi
+          gh release upload "$tag" installer/*.dmg --clobber
